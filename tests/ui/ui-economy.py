@@ -21,7 +21,7 @@ with sync_playwright() as p:
     check('同じ日は2回目の画面が出ない', pg.locator('text=ログインボーナス').count() == 0)
     # 能力を使う → 初回ボーナスのトースト＋ミッション進捗
     pg.click('.mode.solo'); pg.click('.choices >> nth=0 >> text=初級'); pg.click('.start'); pg.wait_for_timeout(500)
-    pg.click('.ab:has-text("ダブルステップ")'); pg.locator('.cell').nth(6 * 9 + 4).click(); pg.wait_for_timeout(300)
+    pg.locator('.cell').nth(6 * 9 + 4).click(); pg.wait_for_timeout(120); pg.click('.ab:has-text("ダブルステップ")'); pg.wait_for_timeout(300)
     pg.wait_for_selector('.toast', timeout=3000)
     check('「初めて使った」トーストが出る', '初めて使った' in pg.inner_text('.toasts'))
     pg.click('.fx2 >> text=スキップ') if pg.locator('.fx2').count() else None

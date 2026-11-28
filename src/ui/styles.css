@@ -44,7 +44,7 @@ h1 span { margin-left: .4em; background: linear-gradient(180deg, var(--gold2), v
   border: var(--bframe-w, 2px) solid var(--board-frame, #8e97a6); border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--board-inner, rgba(255,255,255,.2)), inset 0 0 16px rgba(0, 0, 0, .3), var(--board-glow, none); }
 .board .orn { position: absolute; inset: -2.2cqw; z-index: 0; pointer-events: none; background: var(--orn, none) center / 100% 100% no-repeat; }  /* 飾りは盤の外周に置き、駒やマスの上には重ねない */
-.grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); width: 100%; height: 100%; }
+.grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr); width: 100%; height: 100%; overflow: hidden; }
 .cell { position: relative; border: .5px solid var(--board-line, #3b4352); display: flex; align-items: center; justify-content: center; }
 .cell .dot { position: absolute; inset: 0; pointer-events: none; }
 .mark-dest .dot { background: radial-gradient(circle, rgba(127, 208, 255, .95) 0 16%, rgba(127, 208, 255, .22) 17% 46%, transparent 47%); }
@@ -53,7 +53,7 @@ h1 span { margin-left: .4em; background: linear-gradient(180deg, var(--gold2), v
 @keyframes pulse { 50% { opacity: .45; } }
 
 /* 駒: 側面（厚み）と面を別の層にして、立体感・素材感・接地影を出す */
-.piece { position: relative; width: 90%; height: 92%; --sy: 1; --lift: 0cqw;
+.piece { position: relative; width: 86%; height: 82%; margin-bottom: .8cqw; --sy: 1; --lift: 0cqw;
   filter: drop-shadow(0 calc(var(--sy) * .55cqw) .7cqw rgba(0, 0, 0, .55)); transform: translateY(var(--lift)); }
 .piece.down { --sy: -1; transform: rotate(180deg) translateY(var(--lift)); }
 .piece .side, .piece .face { position: absolute; inset: 0; clip-path: var(--shape, polygon(50% 1%, 88% 16%, 97% 99%, 3% 99%, 12% 16%)); }
@@ -247,14 +247,14 @@ h1 span { margin-left: .4em; background: linear-gradient(180deg, var(--gold2), v
 .equipped { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; background: #12161e; border: 1px solid var(--line); margin-bottom: 8px; }
 .equipped div:last-child { display: flex; flex-direction: column; gap: 3px; font-size: 12px; } .equipped small { color: #a3adbb; }
 .skin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.skin { position: relative; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: #12161e; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.skin { position: relative; padding: 8px 6px 6px; border-radius: 12px; border: 1px solid var(--line); background: #12161e; display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .skin .sname { font-size: 11px; font-weight: 700; } .skin em { font-style: normal; font-size: 10px; font-weight: 800; }
 .skin.locked { opacity: .5; } .skin.locked .mini-wrap { filter: grayscale(1) brightness(.4); }
 .skin .eq { position: absolute; top: 4px; right: 4px; font-style: normal; font-size: 9px; background: var(--gold); color: #14100a; padding: 1px 5px; border-radius: 6px; font-weight: 800; }
 .mini-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .card.pullres { width: min(100%, 440px); max-height: 88svh; overflow-y: auto; }
-.pull-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.pull { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; border-radius: 10px; background: #0d1016; border: 1px solid var(--line); font-size: 11px; animation: appear .5s both; }
+.pull-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
+.pull { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 6px 6px; border-radius: 10px; background: #0d1016; border: 1px solid var(--line); font-size: 11px; animation: appear .5s both; }
 .pull small { color: var(--gold2); font-weight: 800; } .pull.r-SSR { border-color: #ffd54f; box-shadow: 0 0 14px rgba(255, 213, 79, .6); } .pull.r-SR { border-color: #c58bff; box-shadow: 0 0 10px rgba(197, 139, 255, .45); }
 .coin-get { margin: 0; color: var(--gold2); font-size: 18px; font-weight: 800; }
 .game header { gap: 6px; } .game header h1 { flex: 1; text-align: center; }
@@ -270,12 +270,15 @@ h1 span { margin-left: .4em; background: linear-gradient(180deg, var(--gold2), v
 .venue summary { font-size: 11px; color: #8d97a6; margin-top: 4px; }
 .roomcode { text-align: center; font-size: 44px; font-weight: 900; letter-spacing: .3em; color: var(--gold2); padding: 8px 0; text-shadow: 0 0 14px rgba(217,180,90,.5); }
 
-.mini-board { width: 84px; transform: none; }
+.mini-board { width: 84px; transform: none; margin-bottom: 8px; }
 .mini-board .board { border-width: 2px; }
+.mini-board .orn { inset: -2px; }
 .mini-board .glyph { font-size: 17cqw; }
 .mini-board::before { box-shadow: 0 4px 8px rgba(0, 0, 0, .55); }
-.mini-board .grid { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); }
-.mini-board .piece { width: 84%; height: 86%; }
+.mini-board .grid { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); overflow: hidden; }
+.mini-board .piece { width: 82%; height: 78%; margin-bottom: 1px; }
+.mini-board .piece .side { transform: translateY(1.5px); }
+.mini-board .piece.down .side { transform: translateY(-1.5px); }
 
 /* ===== ミッション・ログイン・pt ===== */
 .subs { grid-template-columns: repeat(2, 1fr); }

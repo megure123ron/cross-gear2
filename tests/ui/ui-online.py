@@ -27,7 +27,7 @@ with sync_playwright() as p:
     cell(wht,6,6); cell(wht,5,6); wht.wait_for_timeout(500)
     print('black sees:', blk.inner_text('.log'), '|', blk.inner_text('.status'))
     # 先手: ダブルステップを使う → 後手側にも演出が出て盤が同期する
-    blk.click('.ab:has-text("ダブルステップ")'); cell(blk,6,4); blk.wait_for_timeout(300)
+    cell(blk,6,4); blk.click('.ab:has-text("ダブルステップ")'); blk.wait_for_timeout(300)
     print('fx on white page:', wht.locator('.fx2').count()); wht.wait_for_timeout(1700)
     print('white log:', wht.inner_text('.log'))
     cell(blk,6,4); print('dest marks (black):', blk.locator('.mark-dest').count()); cell(blk,4,4); blk.wait_for_timeout(500)

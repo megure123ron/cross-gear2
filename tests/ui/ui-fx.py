@@ -36,7 +36,7 @@ with sync_playwright() as p:
     # ゲーム中: 壁の演出 → 演出が終わってから盤が更新される
     pg2 = ctx.new_page(); pg2.on('pageerror', lambda e: errs.append(str(e)))
     pg2.goto(HARN); pg2.evaluate("mount('k8/9/9/9/4R4/9/9/9/+P3K4 b - 1',{b:5,w:5})"); pg2.wait_for_timeout(300)
-    pg2.click('.ab:has-text("ウォール")'); pg2.locator('.cell').nth(2*9+4).click(); pg2.locator('.cell').nth(3*9+4).click(); pg2.wait_for_timeout(700)
+    pg2.locator('.cell').nth(8*9+0).click(); pg2.wait_for_timeout(120); pg2.click('.ab:has-text("ウォール")'); pg2.locator('.cell').nth(2*9+4).click(); pg2.locator('.cell').nth(3*9+4).click(); pg2.wait_for_timeout(700)
     check('壁の演出中は盤の壁がまだ無い（演出→更新の順）', pg2.locator('.fx2').count() == 1 and pg2.locator('.wall').count() == 0)
     check('演出中に canvas へ描画', pg2.evaluate(PIX) > 500)
     pg2.wait_for_timeout(1400); check('演出が終わると壁が盤に出る', pg2.locator('.fx2').count() == 0 and pg2.locator('.wall').count() == 1)

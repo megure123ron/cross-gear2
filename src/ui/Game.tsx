@@ -8,7 +8,7 @@ import { applyCpuStep } from '../engine/ai/index.ts';
 import { thinkCpuStep } from './cpuClient.ts';
 import type { CpuLevel, CpuStep } from '../engine/ai/index.ts';
 import { isKingAttacked, opponent } from '../engine/shogi/index.ts';
-import type { Color, HandKind, Move, Square } from '../engine/shogi/index.ts';
+import type { Color, HandKind, Move, Piece, Square } from '../engine/shogi/index.ts';
 import { Board, Gauge, HandView, key } from './Board.tsx';
 import type { Mark } from './Board.tsx';
 import type { FxEvent } from './Fx.tsx';
@@ -81,6 +81,19 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
   const busy = !!fx || thinking || reconnecting || peerLost;
   const moves = useMemo(() => (isHuman ? turnLegalMoves(core) : []), [core]);
   const abilities = useMemo(() => (isHuman ? listAbilities(core) : []), [core]);
+  const selPiece: Piece | null = useMemo(() => {
+    if (!isHuman || sel?.t !== 'sq') return null;
+    const p = core.shogi.board[sel.r][sel.c];
+    return p && p.owner === me && p.id !== undefined ? p : null;
+  }, [isHuman, sel, core, me]);
+  const visibleAbilities = useMemo(() => {
+    if (!isHuman) return [];
+    if (flow) return abilities.filter((s) => s.id === flow.id);
+    if (!selPiece) return [];
+    return abilities.filter((s, idx) =>
+      s.userPieceIds.includes(selPiece.id!)
+      || ABILITIES[idx].users.some((u) => u.kind === selPiece.kind && u.promoted === selPiece.promoted));
+  }, [isHuman, flow, selPiece, abilities]);
 
   const commit = (next: GameCore, events: FxEvent[], movedTo?: Square | null) => {
     setSel(null); setFlow(null); setPromo(null);
@@ -231,8 +244,10 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
   const onAbility = (s: AbilityStatus) => {
     if (busy || !isHuman) return;
     if (!s.usable) { setMsg(`${s.name}：${REASON[s.reason ?? ''] ?? '使えません'}`); return; }
+    const pickedId = selPiece?.id !== undefined && s.userPieceIds.includes(selPiece.id) ? selPiece.id : undefined;
     setSel(null);
-    if (s.userPieceIds.length > 1) { setFlow({ id: s.id, step: 'user', userIds: s.userPieceIds }); setMsg('能力を使う駒をタップ'); }
+    if (pickedId !== undefined) beginInput(s.id, pickedId);
+    else if (s.userPieceIds.length > 1) { setFlow({ id: s.id, step: 'user', userIds: s.userPieceIds }); setMsg('能力を使う駒をタップ'); }
     else beginInput(s.id, s.userPieceIds[0]);
   };
   const doMove = (m: Move) => {
@@ -331,12 +346,12 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
       </div>
       <nav className="abilities">
         {!isHuman ? <span className="wait">{core.result ? '対局は終了しました' : mode === 'online' ? '相手のターンです' : 'CPUのターンです'}</span>
-          : abilities.filter((s) => s.reason !== 'no-piece').map((s) => (
+          : visibleAbilities.length > 0 ? visibleAbilities.map((s) => (
             <button key={s.id} className={`ab ${s.usable ? '' : 'off'} ${flow?.id === s.id ? 'on' : ''}`} onClick={() => onAbility(s)}>
               <span>{s.name}</span><b>{s.cost}</b>
             </button>
-          ))}
-        {isHuman && abilities.every((s) => s.reason === 'no-piece') && <span className="wait">使える能力がある駒がありません</span>}
+          ))
+          : <span className="wait">{selPiece ? 'この駒に使える能力はありません' : '駒をタップすると使える能力が表示されます'}</span>}
       </nav>
 
       {fx && <Suspense fallback={null}><FxPlayer events={fx.events} mode={fxMode} quality={quality} onDone={finishFx} /></Suspense>}
