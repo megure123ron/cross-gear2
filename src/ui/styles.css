@@ -334,6 +334,7 @@ h1 span { margin-left: .4em; background: linear-gradient(180deg, var(--gold2), v
 @media (prefers-reduced-motion: reduce) { .screen, .equipped .mini-wrap, .gacha-banner, .pull::after { animation: none; } }
 /* ===== 品質設定・遅延読み込み ===== */
 .app.loading { justify-content: center; align-items: center; }
+.qbars { display: flex; flex-direction: column; gap: 4px; }
 .qbar { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; color: #8d97a6; }
 .qbar button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: #151922; color: var(--silver); font-size: 11px; }
 .qbar button.on { border-color: var(--gold); color: var(--gold2); background: #241d0e; font-weight: 700; }

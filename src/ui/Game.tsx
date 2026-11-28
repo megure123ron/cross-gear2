@@ -15,6 +15,8 @@ import type { FxEvent } from './Fx.tsx';
 import { fxInfo } from './fx/context.ts';
 import type { Quality } from './fx/engine.ts';
 import { fxModeLabel, qualityLabel } from './fx/quality.ts';
+import { playAbilitySe, playSe, soundLabel } from './audio.ts';
+import type { SoundMode } from './audio.ts';
 import type { FxMode, QualitySetting } from './fx/quality.ts';
 
 const FxPlayer = lazy(() => import('./fx/FxCanvas.tsx').then((m) => ({ default: m.FxPlayer })));
@@ -43,9 +45,9 @@ const PROMPT: Record<string, string> = {
   royal_rush: '生け贄にする味方をタップ', fusion: '合体先のマスをタップ', shadow_clone: '影銀を召喚するマスをタップ',
 };
 
-export default function Game({ config, fxMode, onCycleFx, quality, qualitySetting = 'auto', onCycleQuality, onExit, onFinish, onAbilityUsed }: {
+export default function Game({ config, fxMode, onCycleFx, quality, qualitySetting = 'auto', onCycleQuality, sound = 'on', onCycleSound, onExit, onFinish, onAbilityUsed }: {
   config: GameConfig; fxMode: FxMode; onCycleFx: () => void;
-  quality?: Quality; qualitySetting?: QualitySetting; onCycleQuality?: () => void; onExit: () => void;
+  quality?: Quality; qualitySetting?: QualitySetting; onCycleQuality?: () => void; sound?: SoundMode; onCycleSound?: () => void; onExit: () => void;
   onFinish: (outcome: 'win' | 'lose' | 'draw') => number;
   /** 自分が能力を使ったときの通知（ミッション・初回達成の集計用） */
   onAbilityUsed?: (abilityId: string) => void;
@@ -98,6 +100,18 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
   const commit = (next: GameCore, events: FxEvent[], movedTo?: Square | null) => {
     setSel(null); setFlow(null); setPromo(null);
     if (movedTo !== undefined) setLastTo(movedTo ? key(movedTo.r, movedTo.c) : null);
+    if (events.length) {
+      playAbilitySe(events[0].abilityId);
+    } else if (movedTo) {
+      const prevTarget = core.shogi.board[movedTo.r][movedTo.c];
+      const nextTarget = next.shogi.board[movedTo.r][movedTo.c];
+      if (prevTarget && prevTarget.owner !== core.turn.player) playSe('capture');
+      else if (nextTarget?.promoted && core.shogi.board[movedTo.r][movedTo.c]?.promoted !== true) playSe('promote');
+      else playSe('place');
+    }
+    if (!next.result && isKingAttacked(next.shogi.board, next.turn.player, buildModifiers(next))) {
+      setTimeout(() => playSe('check'), 90);
+    }
     if (fxMode !== 'off' && events.length) setFx({ events, next }); else setCore(next);
   };
   const finishFx = () => { if (fx) setCore(fx.next); setFx(null); };
@@ -196,6 +210,7 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
     if (!core.result || fx || earned !== null) return;
     const r = core.result;
     const outcome = r.type === 'draw' ? 'draw' : mode === 'local' ? 'win' : r.winner === side ? 'win' : 'lose';
+    playSe(outcome);
     setEarned(onFinish(outcome));
   }, [core.result, fx]);
 
@@ -322,6 +337,7 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
           <button onClick={() => setInfo(true)}>能力</button>
           <button onClick={onCycleFx}>演出 {fxModeLabel(fxMode)}</button>
           {onCycleQuality && <button onClick={onCycleQuality} aria-label="描画品質">画質 {qualityLabel(qualitySetting)}</button>}
+          {onCycleSound && <button onClick={onCycleSound} aria-label="サウンド">音 {soundLabel(sound)}</button>}
         </div>
       </header>
 

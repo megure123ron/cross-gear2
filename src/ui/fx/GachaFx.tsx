@@ -5,6 +5,7 @@ import type { Quality } from './engine.ts';
 import { autoQuality } from './quality.ts';
 import type { FxMode } from './quality.ts';
 import { RARITY_FX, gachaScript } from './gacha.ts';
+import { playGachaSe, playSe } from '../audio.ts';
 
 /** ガチャを引いたときの演出。最高レア度に合わせて再生し、終わったら onDone。タップ・ボタンでスキップできる。 */
 export function GachaFx({ best, mode, quality, onDone }: { best: Rarity; mode: FxMode; quality?: Quality; onDone: () => void }) {
@@ -15,13 +16,14 @@ export function GachaFx({ best, mode, quality, onDone }: { best: Rarity; mode: F
   const f = RARITY_FX[best];
 
   useEffect(() => {
-    if (mode !== 'full') { setBanner(true); const t = setTimeout(finish, 600); return () => clearTimeout(t); }
+    playSe('gacha_spin');
+    if (mode !== 'full') { setBanner(true); playGachaSe(best); const t = setTimeout(finish, 600); return () => clearTimeout(t); }
     const canvas = canvasRef.current;
     if (!canvas) return;
     let eng: FxEngine;
     try { eng = new FxEngine(canvas, quality ?? autoQuality()); } catch { finish(); return; }
     const { dur, revealAt } = gachaScript(best, eng, window.innerWidth, window.innerHeight);
-    eng.at(revealAt, () => setBanner(true));
+    eng.at(revealAt, () => { setBanner(true); playGachaSe(best); });
     eng.finishAt(dur, finish);
     eng.start();
     return () => eng.stop();

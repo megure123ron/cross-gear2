@@ -5,6 +5,7 @@ import { COST_ONE, COST_TEN, REFUND, RARITY_COLOR, SKINS, CAT_LABEL, rollSkin, s
 import type { Cat, Skin } from './skins.ts';
 import type { Profile } from './profile.ts';
 import { PieceView } from './Board.tsx';
+import { playSe } from './audio.ts';
 import type { Quality } from './fx/engine.ts';
 import type { FxMode } from './fx/quality.ts';
 
@@ -63,8 +64,10 @@ export function ShopPage({ profile, update, onBack, onPull, onExchange, fxMode, 
     onPull({ ...profile, coins: profile.coins - cost + refund, owned: [...owned] }, out.map((r) => ({ id: r.skin.id, rarity: r.skin.rarity, isNew: r.isNew })));
     if (fxMode === 'off') setResults(out); else setPending(out);
   };
-  const equip = (slot: 'board' | 'piece' | 'both', id: string) =>
+  const equip = (slot: 'board' | 'piece' | 'both', id: string) => {
+    playSe('tap');
     update((p) => ({ ...p, board: slot === 'piece' ? p.board : id, piece: slot === 'board' ? p.piece : id }));
+  };
 
   const rRank = { SSR: 0, SR: 1, R: 2, N: 3 } as const;
   const list = SKINS

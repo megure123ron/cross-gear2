@@ -4,12 +4,15 @@ import type { Color } from '../engine/shogi/index.ts';
 import titleUrl from '../assets/title.jpg';
 import { QUALITY_ORDER, fxModeLabel, qualityLabel } from './fx/quality.ts';
 import type { FxMode, QualitySetting } from './fx/quality.ts';
+import { SOUND_ORDER, soundLabel } from './audio.ts';
+import type { SoundMode } from './audio.ts';
 import { connect } from './net.ts';
 import type { Net, ServerMsg } from './net.ts';
 
-export function Home({ coins, fxMode, onCycleFx, quality = 'auto', onSetQuality, go, badge }: {
+export function Home({ coins, fxMode, onCycleFx, quality = 'auto', onSetQuality, sound = 'on', onSetSound, go, badge }: {
   coins: number; fxMode: FxMode; onCycleFx: () => void;
   quality?: QualitySetting; onSetQuality?: (q: QualitySetting) => void;
+  sound?: SoundMode; onSetSound?: (s: SoundMode) => void;
   go: (s: 'solo' | 'versus' | 'rules' | 'shop' | 'missions') => void; badge: number;
 }) {
   return (
@@ -28,12 +31,24 @@ export function Home({ coins, fxMode, onCycleFx, quality = 'auto', onSetQuality,
         <button onClick={() => go('missions')}><span>★</span>ミッション{badge > 0 && <i className="badge">{badge}</i>}</button>
         <button onClick={onCycleFx}><span>✦</span>演出 {fxModeLabel(fxMode)}</button>
       </div>
-      {onSetQuality && (
-        <div className="qbar" role="group" aria-label="描画品質">
-          <span>画質</span>
-          {QUALITY_ORDER.map((q) => (
-            <button key={q} className={quality === q ? 'on' : ''} onClick={() => onSetQuality(q)}>{qualityLabel(q)}</button>
-          ))}
+      {(onSetQuality || onSetSound) && (
+        <div className="qbars">
+          {onSetQuality && (
+            <div className="qbar" role="group" aria-label="描画品質">
+              <span>画質</span>
+              {QUALITY_ORDER.map((q) => (
+                <button key={q} className={quality === q ? 'on' : ''} onClick={() => onSetQuality(q)}>{qualityLabel(q)}</button>
+              ))}
+            </div>
+          )}
+          {onSetSound && (
+            <div className="qbar" role="group" aria-label="サウンド">
+              <span>音</span>
+              {SOUND_ORDER.map((s) => (
+                <button key={s} className={sound === s ? 'on' : ''} onClick={() => onSetSound(s)}>{soundLabel(s)}</button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       <p className="foot">将棋 × 特殊能力 ── ゲージをためて、盤をひっくり返せ。</p>
