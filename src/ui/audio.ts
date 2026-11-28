@@ -5,7 +5,7 @@
  */
 export type SoundMode = 'on' | 'se' | 'off';
 export type BgmScene = 'none' | 'menu' | 'battle';
-export type BgmStyle = 'auto' | 'menu' | 'battle' | 'koto';
+export type BgmStyle = 'auto' | 'japanese' | 'cyber' | 'lofi';
 export type SeKind =
   | 'tap' | 'back' | 'pick' | 'place' | 'capture' | 'promote' | 'check'
   | 'gacha_spin' | 'win' | 'lose' | 'draw';
@@ -17,10 +17,10 @@ const KEY_SE_VOL = 'cg.seVol';
 
 export const SOUND_ORDER: SoundMode[] = ['on', 'se', 'off'];
 export const BGM_STYLES: { id: BgmStyle; label: string }[] = [
-  { id: 'auto', label: '自動（場面別）' },
-  { id: 'menu', label: '和モダン（静）' },
-  { id: 'battle', label: '棋戦太鼓（動）' },
-  { id: 'koto', label: '琴ソロ' },
+  { id: 'auto', label: '自動（和風）' },
+  { id: 'japanese', label: '和モダン' },
+  { id: 'cyber', label: 'サイバー' },
+  { id: 'lofi', label: 'ローファイ' },
 ];
 
 export const parseSoundMode = (v: string | null | undefined): SoundMode =>
@@ -30,7 +30,7 @@ export const nextSoundMode = (m: SoundMode): SoundMode =>
 export const soundLabel = (m: SoundMode): string =>
   m === 'on' ? 'BGM+SE' : m === 'se' ? 'SEのみ' : 'OFF';
 export const parseBgmStyle = (v: string | null | undefined): BgmStyle =>
-  v === 'auto' || v === 'menu' || v === 'battle' || v === 'koto' ? v : 'auto';
+  v === 'auto' || v === 'japanese' || v === 'cyber' || v === 'lofi' ? v : 'auto';
 export const clampVol = (v: unknown, fallback: number): number => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fallback;
@@ -293,33 +293,48 @@ const BATTLE_BASS = [
   146.83, 0, 146.83, 0, 155.56, 0, 130.81, 0,
 ];
 
-function activeTrack(): 'menu' | 'battle' | 'koto' {
-  if (style === 'auto') return scene === 'battle' ? 'battle' : 'menu';
+const CYBER_ARP = [
+  220.0, 261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 261.63,
+  196.0, 246.94, 293.66, 392.0, 440.0, 392.0, 293.66, 246.94,
+  174.61, 220.0, 261.63, 349.23, 392.0, 349.23, 261.63, 220.0,
+  196.0, 246.94, 329.63, 392.0, 493.88, 392.0, 329.63, 246.94,
+];
+const CYBER_BASS = [
+  110.0, 0, 110.0, 110.0, 98.0, 0, 98.0, 98.0,
+  87.31, 0, 87.31, 87.31, 98.0, 0, 110.0, 98.0,
+];
+const LOFI_CHORDS: number[][] = [
+  [261.63, 329.63, 392.0, 493.88], // Cmaj7
+  [220.0, 261.63, 329.63, 392.0],  // Am7
+  [174.61, 220.0, 261.63, 329.63], // Fmaj7
+  [196.0, 246.94, 293.66, 349.23], // G7
+];
+const LOFI_MEL = [523.25, 0, 493.88, 392.0, 440.0, 0, 329.63, 0, 349.23, 0, 392.0, 440.0, 392.0, 0, 293.66, 0];
+
+function activeTrack(): 'menu' | 'battle' | 'cyber' | 'lofi' {
+  if (style === 'auto' || style === 'japanese') return scene === 'battle' ? 'battle' : 'menu';
   return style;
 }
 
 function scheduleBgm(): void {
   if (!ctx || mode !== 'on' || scene === 'none' || ctx.state !== 'running') return;
   const track = activeTrack();
-  const stepDur = track === 'battle' ? 0.24 : 0.34;
+  const stepDur = track === 'battle' ? 0.24 : track === 'cyber' ? 0.18 : track === 'lofi' ? 0.36 : 0.34;
   while (nextNoteTime < ctx.currentTime + 0.28) {
     const delay = Math.max(0, nextNoteTime - ctx.currentTime);
-    if (track === 'menu' || track === 'koto') {
+    if (track === 'menu') {
       const f = MENU_KOTO[bgmStep % MENU_KOTO.length];
       if (f) {
         kotoPluck(f, 0.85, delay, 0.2);
-        // 静かな余韻（5度下を薄く）
         kotoPluck(f * 0.5, 0.95, delay + 0.015, 0.07);
       }
-      if (track === 'menu') {
-        const p = MENU_PAD[bgmStep % MENU_PAD.length];
-        if (p) {
-          tone(p, 2.5, { type: 'sine', gain: 0.14, delay, dest: 'bgm', attack: 0.25 });
-          tone(p * 1.5, 2.4, { type: 'sine', gain: 0.06, delay, dest: 'bgm', attack: 0.35 });
-        }
-        if (bgmStep % 16 === 0) taikoHit(delay, false);
+      const p = MENU_PAD[bgmStep % MENU_PAD.length];
+      if (p) {
+        tone(p, 2.5, { type: 'sine', gain: 0.14, delay, dest: 'bgm', attack: 0.25 });
+        tone(p * 1.5, 2.4, { type: 'sine', gain: 0.06, delay, dest: 'bgm', attack: 0.35 });
       }
-    } else {
+      if (bgmStep % 16 === 0) taikoHit(delay, false);
+    } else if (track === 'battle') {
       const f = BATTLE_KOTO[bgmStep % BATTLE_KOTO.length];
       const b = BATTLE_BASS[bgmStep % BATTLE_BASS.length];
       if (f) kotoPluck(f, 0.48, delay, 0.18);
@@ -327,6 +342,33 @@ function scheduleBgm(): void {
       if (bgmStep % 8 === 0) taikoHit(delay, true);
       else if (bgmStep % 8 === 3 || bgmStep % 8 === 6) taikoHit(delay, false);
       if (bgmStep % 16 === 0) tone(146.83, 1.8, { type: 'sine', gain: 0.1, delay, dest: 'bgm', attack: 0.15 });
+    } else if (track === 'cyber') {
+      const f = CYBER_ARP[bgmStep % CYBER_ARP.length];
+      const b = CYBER_BASS[bgmStep % CYBER_BASS.length];
+      if (f) tone(f, 0.16, { type: 'sawtooth', gain: 0.08, delay, dest: 'bgm', attack: 0.005 });
+      if (b) tone(b, 0.17, { type: 'triangle', gain: 0.22, delay, dest: 'bgm', attack: 0.005 });
+      if (bgmStep % 4 === 0) tone(110, 0.09, { type: 'sine', endFreq: 45, gain: 0.26, delay, dest: 'bgm', attack: 0.003 });
+      if (bgmStep % 4 === 2 && noiseBuf) {
+        // 軽いハイハット刻み
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'highpass'; flt.frequency.setValueAtTime(6500, ctx.currentTime + delay);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.06, ctx.currentTime + delay);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + 0.045);
+        src.connect(flt); flt.connect(g); g.connect(bgmGain!);
+        src.start(ctx.currentTime + delay); src.stop(ctx.currentTime + delay + 0.06);
+      }
+    } else {
+      // ローファイ（柔らかい7thコード＋控えめなメロディ＋温かいキック）
+      if (bgmStep % 8 === 0) {
+        const ch = LOFI_CHORDS[Math.floor(bgmStep / 8) % LOFI_CHORDS.length];
+        for (const cf of ch) tone(cf, 2.6, { type: 'sine', gain: 0.07, delay, dest: 'bgm', attack: 0.08 });
+      }
+      const m = LOFI_MEL[bgmStep % LOFI_MEL.length];
+      if (m) tone(m, 0.55, { type: 'triangle', gain: 0.11, delay, dest: 'bgm', attack: 0.025 });
+      if (bgmStep % 8 === 0 || bgmStep % 8 === 5) tone(85, 0.12, { type: 'sine', endFreq: 42, gain: 0.2, delay, dest: 'bgm', attack: 0.008 });
     }
     bgmStep++;
     nextNoteTime += stepDur;

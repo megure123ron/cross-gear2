@@ -200,7 +200,7 @@ export function VersusSetup({ onBack, onStartLocal, onStartOnline }: {
               <details>
                 <summary>サーバーの設定</summary>
                 <input className="url" value={server} onChange={(e) => setServer(e.target.value)} spellCheck={false} />
-                <small>対戦用の中継サーバー（server/relay.mjs）のアドレスです。</small>
+                <small>対戦用の中継サーバー（server/relay.mjs）の wss:// アドレスを入力してください。GitHub Pages 単体では中継サーバーが動いていないため接続できません。</small>
               </details>
             </>
           )}

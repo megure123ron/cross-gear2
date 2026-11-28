@@ -17,8 +17,8 @@ test('sound mode, bgm style, volume clamping, and ability SE mapping', () => {
   assert.equal(soundLabel('off'), 'OFF');
 
   assert.equal(parseBgmStyle(null), 'auto');
-  assert.equal(parseBgmStyle('battle'), 'battle');
-  assert.equal(parseBgmStyle('koto'), 'koto');
+  assert.equal(parseBgmStyle('cyber'), 'cyber');
+  assert.equal(parseBgmStyle('lofi'), 'lofi');
   assert.equal(parseBgmStyle('unknown'), 'auto');
   assert.equal(clampVol(-10, 50), 0);
   assert.equal(clampVol(150, 50), 100);
@@ -36,7 +36,7 @@ test('sound mode, bgm style, volume clamping, and ability SE mapping', () => {
 
 test('audio playback and setters are safe no-ops in non-browser Node environments', () => {
   setSoundMode('on');
-  setBgmStyle('battle');
+  setBgmStyle('cyber');
   setBgmVol(55);
   setSeVol(85);
   setBgmScene('menu');
