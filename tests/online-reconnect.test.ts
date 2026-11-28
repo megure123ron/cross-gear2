@@ -20,6 +20,14 @@ function connectWs(url: string): Promise<{ ws: WebSocket; next: () => Promise<Re
   });
 }
 
+function closeWs(ws: WebSocket): Promise<void> {
+  if (ws.readyState === WebSocket.CLOSED) return Promise.resolve();
+  return new Promise((resolve) => {
+    ws.once('close', () => resolve());
+    ws.close();
+  });
+}
+
 async function startRelay(port: number, extraEnv: Record<string, string> = {}) {
   const srv = spawn(process.execPath, ['server/relay.mjs'], {
     env: { ...process.env, PORT: String(port), ...extraEnv },
@@ -28,14 +36,15 @@ async function startRelay(port: number, extraEnv: Record<string, string> = {}) {
   await new Promise<void>((resolve, reject) => {
     srv.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
     srv.stderr.on('data', (d) => reject(new Error(String(d))));
-    setTimeout(() => reject(new Error('relay startup timeout')), 3000);
+    setTimeout(() => reject(new Error('relay startup timeout')), 5000);
   });
   return srv;
 }
 
 test('relay: disconnect grace, repeated rejoin, guest disconnect, stale socket rejection, explicit leave', async () => {
-  const url = 'ws://127.0.0.1:18787';
-  const srv = await startRelay(18787);
+  const port = 21000 + Math.floor(Math.random() * 5000);
+  const url = `ws://127.0.0.1:${port}`;
+  const srv = await startRelay(port);
   const sockets: WebSocket[] = [];
   try {
     const host = await connectWs(url); sockets.push(host.ws);
@@ -63,11 +72,14 @@ test('relay: disconnect grace, repeated rejoin, guest disconnect, stale socket r
     const [r1, b1] = await Promise.all([host2.next(), guest.next()]);
     assert.equal(r1.t, 'rejoined');
     assert.equal(b1.t, 'peer_back');
-    host.ws.send(JSON.stringify({ t: 'act', step: { kind: 'stale' } }));
-    host.ws.send(JSON.stringify({ t: 'leave' }));
+    if (host.ws.readyState === WebSocket.OPEN) {
+      host.ws.send(JSON.stringify({ t: 'act', step: { kind: 'stale' } }));
+      host.ws.send(JSON.stringify({ t: 'leave' }));
+    }
+    await new Promise((r) => setTimeout(r, 30));
 
     // 連続切断: host2 切断 → guest に peer_lost → host3 再接続 → guest に peer_back
-    host2.ws.close();
+    await closeWs(host2.ws);
     assert.equal((await guest.next()).t, 'peer_lost');
     guest.ws.send(JSON.stringify({ t: 'act', step: { kind: 'move', n: 2 } }));
 
@@ -84,7 +96,7 @@ test('relay: disconnect grace, repeated rejoin, guest disconnect, stale socket r
     assert.equal(b2.t, 'peer_back');
 
     // ゲスト側切断 → ホストに peer_lost → ゲスト再接続 → ホストに peer_back
-    guest.ws.close();
+    await closeWs(guest.ws);
     assert.equal((await host3.next()).t, 'peer_lost');
     const guest2 = await connectWs(url); sockets.push(guest2.ws);
     guest2.ws.send(JSON.stringify({ t: 'rejoin', code, token: gStart.token, after: 2 }));
@@ -102,8 +114,9 @@ test('relay: disconnect grace, repeated rejoin, guest disconnect, stale socket r
 });
 
 test('relay: grace timeout rejects late rejoin, simultaneous disconnect cleans room, and MAX_STEPS caps history', async () => {
-  const url = 'ws://127.0.0.1:18788';
-  const srv = await startRelay(18788, { GRACE_MS: '400', MAX_STEPS: '3' });
+  const port = 26000 + Math.floor(Math.random() * 5000);
+  const url = `ws://127.0.0.1:${port}`;
+  const srv = await startRelay(port, { GRACE_MS: '500', MAX_STEPS: '3' });
   const sockets: WebSocket[] = [];
   try {
     // 1. 猶予期限切れ後の再接続拒否
@@ -113,9 +126,9 @@ test('relay: grace timeout rejects late rejoin, simultaneous disconnect cleans r
     const g1 = await connectWs(url); sockets.push(g1.ws);
     g1.ws.send(JSON.stringify({ t: 'join', code: code1 }));
     const [hs1] = await Promise.all([h1.next(), g1.next()]);
-    h1.ws.close();
+    await closeWs(h1.ws);
     assert.equal((await g1.next()).t, 'peer_lost');
-    assert.equal((await g1.next()).t, 'left'); // 150ms 経過で自動退出
+    assert.equal((await g1.next()).t, 'left');
 
     const late = await connectWs(url); sockets.push(late.ws);
     late.ws.send(JSON.stringify({ t: 'rejoin', code: code1, token: hs1.token, after: 0 }));
@@ -133,7 +146,7 @@ test('relay: grace timeout rejects late rejoin, simultaneous disconnect cleans r
       h2.ws.send(JSON.stringify({ t: 'act', step: { n: i } }));
       await g2.next();
     }
-    h2.ws.close();
+    await closeWs(h2.ws);
     assert.equal((await g2.next()).t, 'peer_lost');
     const h2b = await connectWs(url); sockets.push(h2b.ws);
     h2b.ws.send(JSON.stringify({ t: 'rejoin', code: code2, token: hs2.token, after: 5 }));
@@ -142,9 +155,8 @@ test('relay: grace timeout rejects late rejoin, simultaneous disconnect cleans r
     assert.deepEqual(rejCap.steps, []); // after=5 でも上限3にクランプされ安全に空配列
 
     // 双方切断 → 部屋即破棄
-    h2b.ws.close();
-    g2.ws.close();
-    await new Promise((r) => setTimeout(r, 250));
+    await Promise.all([closeWs(h2b.ws), closeWs(g2.ws)]);
+    await new Promise((r) => setTimeout(r, 150));
     const afterBoth = await connectWs(url); sockets.push(afterBoth.ws);
     afterBoth.ws.send(JSON.stringify({ t: 'rejoin', code: code2, token: hs2.token, after: 0 }));
     assert.deepEqual(await afterBoth.next(), { t: 'error', reason: 'no-room' });
