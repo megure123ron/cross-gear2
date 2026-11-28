@@ -353,3 +353,17 @@ h1 span { margin-left: .4em; background: linear-gradient(180deg, var(--gold2), v
 .sorts button.on { border-color: var(--gold); color: var(--gold2); background: #241d0e; font-weight: 700; }
 [data-quality="low"] .piece, [data-quality="low"] .piece.moved, [data-quality="low"] .piece.down.moved { transition: none; animation: none; }
 @media (prefers-reduced-motion: reduce) { .piece, .piece.moved, .piece.down.moved { transition: none; animation: none; } }
+/* ===== 戦績バー・サウンド詳細設定 ===== */
+.statsbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #10141c; border: 1px solid var(--line); font-size: 11px; color: #9aa5b5; }
+.statsbar b { color: var(--gold2); font-weight: 800; }
+.sset { text-align: left; }
+.sset h2 { margin: 0 0 4px; text-align: center; font-size: 18px; }
+.volrow { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--silver); }
+.volrow span { display: flex; justify-content: space-between; }
+.volrow b { color: var(--gold2); }
+.volrow input[type="range"] { width: 100%; accent-color: var(--gold); }
+.sstyles { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--silver); }
+.sstyle-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.sstyle-grid button { padding: 8px 6px; border-radius: 8px; border: 1px solid var(--line); background: #151922; font-size: 11px; font-weight: 600; color: var(--silver); }
+.sstyle-grid button.on { border-color: var(--gold); color: var(--gold2); background: #241d0e; }
+.card button.plain { border-color: var(--line); color: var(--silver); background: #151922; }

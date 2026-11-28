@@ -1,22 +1,40 @@
 /**
  * クロス棋ア サウンドエンジン（Web Audio API・外部音声ファイル不要）
- * - iOS Safari の自動再生制限に対応し、最初のユーザー操作で AudioContext をアンロックする
- * - 画面バックグラウンド時は自動で一時停止する
+ * - 和風・シリアス系（琴の撥弦・和太鼓・雅楽パッド）でメニューと対局のBGMを出し分ける
+ * - BGM / SE の個別音量、曲スタイル手動切替、iOS Safari 自動アンロックに対応
  */
 export type SoundMode = 'on' | 'se' | 'off';
 export type BgmScene = 'none' | 'menu' | 'battle';
+export type BgmStyle = 'auto' | 'menu' | 'battle' | 'koto';
 export type SeKind =
   | 'tap' | 'back' | 'pick' | 'place' | 'capture' | 'promote' | 'check'
   | 'gacha_spin' | 'win' | 'lose' | 'draw';
 
-const STORE_KEY = 'cg.sound';
+const KEY_MODE = 'cg.sound';
+const KEY_STYLE = 'cg.bgmStyle';
+const KEY_BGM_VOL = 'cg.bgmVol';
+const KEY_SE_VOL = 'cg.seVol';
+
 export const SOUND_ORDER: SoundMode[] = ['on', 'se', 'off'];
+export const BGM_STYLES: { id: BgmStyle; label: string }[] = [
+  { id: 'auto', label: '自動（場面別）' },
+  { id: 'menu', label: '和モダン（静）' },
+  { id: 'battle', label: '棋戦太鼓（動）' },
+  { id: 'koto', label: '琴ソロ' },
+];
+
 export const parseSoundMode = (v: string | null | undefined): SoundMode =>
   v === 'on' || v === 'se' || v === 'off' ? v : 'on';
 export const nextSoundMode = (m: SoundMode): SoundMode =>
   SOUND_ORDER[(SOUND_ORDER.indexOf(m) + 1) % SOUND_ORDER.length];
 export const soundLabel = (m: SoundMode): string =>
   m === 'on' ? 'BGM+SE' : m === 'se' ? 'SEのみ' : 'OFF';
+export const parseBgmStyle = (v: string | null | undefined): BgmStyle =>
+  v === 'auto' || v === 'menu' || v === 'battle' || v === 'koto' ? v : 'auto';
+export const clampVol = (v: unknown, fallback: number): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fallback;
+};
 
 export function abilitySeType(abilityId: string): 'fire' | 'ice' | 'bolt' | 'fusion' | 'cast' {
   if (abilityId === 'fusion') return 'fusion';
@@ -26,11 +44,21 @@ export function abilitySeType(abilityId: string): 'fire' | 'ice' | 'bolt' | 'fus
   return 'cast';
 }
 
-let mode: SoundMode = (() => {
-  try { return typeof localStorage !== 'undefined' ? parseSoundMode(localStorage.getItem(STORE_KEY)) : 'on'; }
-  catch { return 'on'; }
-})();
+const lsGet = (k: string): string | null => {
+  try { return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null; }
+  catch { return null; }
+};
+const lsSet = (k: string, v: string): void => {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(k, v); }
+  catch { /* ignore */ }
+};
+
+let mode: SoundMode = parseSoundMode(lsGet(KEY_MODE));
+let style: BgmStyle = parseBgmStyle(lsGet(KEY_STYLE));
+let bgmVol = clampVol(lsGet(KEY_BGM_VOL) ?? 70, 70);
+let seVol = clampVol(lsGet(KEY_SE_VOL) ?? 80, 80);
 let scene: BgmScene = 'none';
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let bgmGain: GainNode | null = null;
@@ -41,6 +69,14 @@ let bgmStep = 0;
 let nextNoteTime = 0;
 let initialized = false;
 
+function applyVolumes(): void {
+  if (!ctx || !master || !bgmGain || !seGain) return;
+  const now = ctx.currentTime;
+  master.gain.setValueAtTime(mode === 'off' ? 0 : 1, now);
+  bgmGain.gain.setValueAtTime(mode === 'on' ? (bgmVol / 100) * 0.34 : 0, now);
+  seGain.gain.setValueAtTime(mode !== 'off' ? (seVol / 100) * 0.72 : 0, now);
+}
+
 function ensureCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -50,12 +86,10 @@ function ensureCtx(): AudioContext | null {
     master = ctx.createGain();
     bgmGain = ctx.createGain();
     seGain = ctx.createGain();
-    bgmGain.gain.value = 0.22;
-    seGain.gain.value = 0.65;
     bgmGain.connect(master);
     seGain.connect(master);
     master.connect(ctx.destination);
-    // 駒音や火の粉用の短いホワイトノイズバッファ
+    applyVolumes();
     const len = Math.floor(ctx.sampleRate * 0.5);
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = noiseBuf.getChannelData(0);
@@ -109,6 +143,75 @@ function tone(
   osc.stop(t0 + dur + 0.02);
 }
 
+/** 琴（Koto）風の撥弦音: フィルターの急峻な減衰で弦を弾く質感を出す */
+function kotoPluck(freq: number, dur: number, delay = 0, gain = 0.22): void {
+  const c = ensureCtx();
+  if (!c || !bgmGain) return;
+  const t0 = c.currentTime + delay;
+  const osc = c.createOscillator();
+  const osc2 = c.createOscillator();
+  const flt = c.createBiquadFilter();
+  const g = c.createGain();
+
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, t0);
+  osc2.type = 'triangle';
+  osc2.frequency.setValueAtTime(freq * 2, t0);
+
+  flt.type = 'lowpass';
+  flt.frequency.setValueAtTime(freq * 6.5, t0);
+  flt.frequency.exponentialRampToValueAtTime(Math.max(180, freq * 1.15), t0 + Math.min(dur, 0.35));
+  flt.Q.setValueAtTime(1.8, t0);
+
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  osc.connect(flt);
+  osc2.connect(flt);
+  flt.connect(g);
+  g.connect(bgmGain);
+  osc.start(t0);
+  osc2.start(t0);
+  osc.stop(t0 + dur + 0.02);
+  osc2.stop(t0 + dur + 0.02);
+}
+
+/** 和太鼓（Taiko）風の打撃音 */
+function taikoHit(delay = 0, accent = false): void {
+  const c = ensureCtx();
+  if (!c || !bgmGain) return;
+  const t0 = c.currentTime + delay;
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(accent ? 132 : 108, t0);
+  osc.frequency.exponentialRampToValueAtTime(44, t0 + 0.22);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(accent ? 0.42 : 0.28, t0 + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+  osc.connect(g);
+  g.connect(bgmGain);
+  osc.start(t0);
+  osc.stop(t0 + 0.34);
+
+  if (noiseBuf) {
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    const flt = c.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(accent ? 620 : 420, t0);
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(accent ? 0.2 : 0.12, t0);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+    src.connect(flt);
+    flt.connect(ng);
+    ng.connect(bgmGain);
+    src.start(t0);
+    src.stop(t0 + 0.1);
+  }
+}
+
 function noise(dur: number, opts: { filterFreq?: number; q?: number; type?: BiquadFilterType; gain?: number; delay?: number } = {}): void {
   const c = ensureCtx();
   if (!c || !seGain || !noiseBuf) return;
@@ -131,14 +234,34 @@ function noise(dur: number, opts: { filterFreq?: number; q?: number; type?: Biqu
 }
 
 export function getSoundMode(): SoundMode { return mode; }
+export function getBgmStyle(): BgmStyle { return style; }
+export function getBgmVol(): number { return bgmVol; }
+export function getSeVol(): number { return seVol; }
 
 export function setSoundMode(next: SoundMode): void {
   mode = next;
-  try { localStorage.setItem(STORE_KEY, next); } catch { /* ignore */ }
-  if (master && ctx) {
-    master.gain.setValueAtTime(next === 'off' ? 0 : 1, ctx.currentTime);
-  }
+  lsSet(KEY_MODE, next);
+  applyVolumes();
   updateBgmLoop();
+}
+
+export function setBgmStyle(next: BgmStyle): void {
+  style = next;
+  lsSet(KEY_STYLE, next);
+  bgmStep = 0;
+  updateBgmLoop();
+}
+
+export function setBgmVol(v: number): void {
+  bgmVol = clampVol(v, bgmVol);
+  lsSet(KEY_BGM_VOL, String(bgmVol));
+  applyVolumes();
+}
+
+export function setSeVol(v: number): void {
+  seVol = clampVol(v, seVol);
+  lsSet(KEY_SE_VOL, String(seVol));
+  applyVolumes();
 }
 
 export function setBgmScene(next: BgmScene): void {
@@ -148,28 +271,62 @@ export function setBgmScene(next: BgmScene): void {
   updateBgmLoop();
 }
 
-// 和風（陰旋法／ヨナ抜き短調ベース: D, Eb/E, F, G, A, Bb, C）
-const MENU_ARP = [293.66, 349.23, 440.0, 523.25, 587.33, 440.0, 349.23, 392.0];
-const MENU_BASS = [146.83, 0, 146.83, 0, 130.81, 0, 116.54, 0];
-const BATTLE_LEAD = [293.66, 0, 349.23, 440.0, 466.16, 440.0, 349.23, 392.0, 293.66, 0, 440.0, 523.25, 587.33, 523.25, 440.0, 349.23];
-const BATTLE_BASS = [146.83, 146.83, 0, 146.83, 116.54, 116.54, 0, 130.81, 146.83, 146.83, 0, 146.83, 164.81, 130.81, 116.54, 130.81];
+// 都節音階（D - Eb - G - A - Bb）を中心にした和風シリアスフレーズ
+const MENU_KOTO = [
+  587.33, 0, 440.0, 466.16, 440.0, 0, 392.0, 311.13,
+  293.66, 0, 392.0, 440.0, 466.16, 0, 440.0, 0,
+  587.33, 0, 622.25, 587.33, 466.16, 440.0, 392.0, 0,
+  440.0, 0, 392.0, 311.13, 293.66, 0, 0, 0,
+];
+const MENU_PAD = [146.83, 0, 0, 0, 0, 0, 0, 0, 116.54, 0, 0, 0, 130.81, 0, 0, 0];
+
+const BATTLE_KOTO = [
+  293.66, 440.0, 466.16, 440.0, 293.66, 392.0, 440.0, 311.13,
+  293.66, 440.0, 587.33, 466.16, 440.0, 392.0, 311.13, 293.66,
+  233.08, 349.23, 392.0, 349.23, 261.63, 392.0, 440.0, 392.0,
+  293.66, 440.0, 466.16, 587.33, 622.25, 587.33, 466.16, 440.0,
+];
+const BATTLE_BASS = [
+  146.83, 0, 0, 146.83, 0, 0, 146.83, 0,
+  146.83, 0, 0, 146.83, 130.81, 0, 116.54, 0,
+  116.54, 0, 0, 116.54, 130.81, 0, 0, 130.81,
+  146.83, 0, 146.83, 0, 155.56, 0, 130.81, 0,
+];
+
+function activeTrack(): 'menu' | 'battle' | 'koto' {
+  if (style === 'auto') return scene === 'battle' ? 'battle' : 'menu';
+  return style;
+}
 
 function scheduleBgm(): void {
   if (!ctx || mode !== 'on' || scene === 'none' || ctx.state !== 'running') return;
-  const stepDur = scene === 'battle' ? 0.21 : 0.38;
-  while (nextNoteTime < ctx.currentTime + 0.25) {
+  const track = activeTrack();
+  const stepDur = track === 'battle' ? 0.24 : 0.34;
+  while (nextNoteTime < ctx.currentTime + 0.28) {
     const delay = Math.max(0, nextNoteTime - ctx.currentTime);
-    if (scene === 'menu') {
-      const f = MENU_ARP[bgmStep % MENU_ARP.length];
-      const b = MENU_BASS[bgmStep % MENU_BASS.length];
-      if (f) tone(f, 0.34, { type: 'sine', gain: 0.14, delay, dest: 'bgm', attack: 0.03 });
-      if (b) tone(b, 0.65, { type: 'triangle', gain: 0.16, delay, dest: 'bgm', attack: 0.04 });
+    if (track === 'menu' || track === 'koto') {
+      const f = MENU_KOTO[bgmStep % MENU_KOTO.length];
+      if (f) {
+        kotoPluck(f, 0.85, delay, 0.2);
+        // 静かな余韻（5度下を薄く）
+        kotoPluck(f * 0.5, 0.95, delay + 0.015, 0.07);
+      }
+      if (track === 'menu') {
+        const p = MENU_PAD[bgmStep % MENU_PAD.length];
+        if (p) {
+          tone(p, 2.5, { type: 'sine', gain: 0.14, delay, dest: 'bgm', attack: 0.25 });
+          tone(p * 1.5, 2.4, { type: 'sine', gain: 0.06, delay, dest: 'bgm', attack: 0.35 });
+        }
+        if (bgmStep % 16 === 0) taikoHit(delay, false);
+      }
     } else {
-      const f = BATTLE_LEAD[bgmStep % BATTLE_LEAD.length];
+      const f = BATTLE_KOTO[bgmStep % BATTLE_KOTO.length];
       const b = BATTLE_BASS[bgmStep % BATTLE_BASS.length];
-      if (f) tone(f, 0.17, { type: 'triangle', gain: 0.15, delay, dest: 'bgm', attack: 0.01 });
-      if (b) tone(b, 0.18, { type: 'sawtooth', gain: 0.09, delay, dest: 'bgm', attack: 0.01 });
-      if (bgmStep % 4 === 0) tone(95, 0.09, { type: 'sine', endFreq: 42, gain: 0.22, delay, dest: 'bgm', attack: 0.004 });
+      if (f) kotoPluck(f, 0.48, delay, 0.18);
+      if (b) tone(b, 0.42, { type: 'triangle', gain: 0.18, delay, dest: 'bgm', attack: 0.015 });
+      if (bgmStep % 8 === 0) taikoHit(delay, true);
+      else if (bgmStep % 8 === 3 || bgmStep % 8 === 6) taikoHit(delay, false);
+      if (bgmStep % 16 === 0) tone(146.83, 1.8, { type: 'sine', gain: 0.1, delay, dest: 'bgm', attack: 0.15 });
     }
     bgmStep++;
     nextNoteTime += stepDur;
@@ -200,7 +357,6 @@ export function playSe(kind: SeKind): void {
       noise(0.03, { filterFreq: 2400, gain: 0.16 });
       break;
     case 'place':
-      // 将棋駒の「パチッ」という乾いた打撃音
       noise(0.055, { filterFreq: 1900, q: 1.6, gain: 0.45 });
       tone(240, 0.07, { type: 'triangle', endFreq: 95, gain: 0.36, attack: 0.002 });
       break;
@@ -241,7 +397,6 @@ export function playSe(kind: SeKind): void {
 export function playAbilitySe(abilityId: string): void {
   if (mode === 'off' || !ensureCtx()) return;
   const kind = abilitySeType(abilityId);
-  // 共通の歯車予兆
   tone(330, 0.22, { type: 'triangle', endFreq: 520, gain: 0.2 });
   switch (kind) {
     case 'fire':

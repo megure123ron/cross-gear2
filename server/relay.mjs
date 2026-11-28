@@ -105,6 +105,10 @@ wss.on('connection', (ws) => {
       if (!room || (room.host !== ws && room.guest !== ws)) return;
       if (room.steps.length < MAX_STEPS) room.steps.push(m.step);
       send(room.host === ws ? room.guest : room.host, { t: 'act', step: m.step });
+    } else if (m.t === 'resign') {
+      const room = rooms.get(ws.room);
+      if (!room || (room.host !== ws && room.guest !== ws)) return;
+      send(room.host === ws ? room.guest : room.host, { t: 'resign' });
     } else if (m.t === 'leave') {
       const room = rooms.get(ws.room);
       if (room && (room.host === ws || room.guest === ws)) leave(ws);

@@ -45,9 +45,9 @@ const PROMPT: Record<string, string> = {
   royal_rush: '生け贄にする味方をタップ', fusion: '合体先のマスをタップ', shadow_clone: '影銀を召喚するマスをタップ',
 };
 
-export default function Game({ config, fxMode, onCycleFx, quality, qualitySetting = 'auto', onCycleQuality, sound = 'on', onCycleSound, onExit, onFinish, onAbilityUsed }: {
+export default function Game({ config, fxMode, onCycleFx, quality, qualitySetting = 'auto', onCycleQuality, sound = 'on', onCycleSound, onRematch, onExit, onFinish, onAbilityUsed }: {
   config: GameConfig; fxMode: FxMode; onCycleFx: () => void;
-  quality?: Quality; qualitySetting?: QualitySetting; onCycleQuality?: () => void; sound?: SoundMode; onCycleSound?: () => void; onExit: () => void;
+  quality?: Quality; qualitySetting?: QualitySetting; onCycleQuality?: () => void; sound?: SoundMode; onCycleSound?: () => void; onRematch?: () => void; onExit: () => void;
   onFinish: (outcome: 'win' | 'lose' | 'draw') => number;
   /** 自分が能力を使ったときの通知（ミッション・初回達成の集計用） */
   onAbilityUsed?: (abilityId: string) => void;
@@ -72,6 +72,8 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
   const [peerLost, setPeerLost] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [desync, setDesync] = useState(false);
+  const [resigned, setResigned] = useState<Color | null>(null);
+  const [askResign, setAskResign] = useState(false);
   const netRef = useRef<Net | undefined>(net);
   const leavingRef = useRef(false);
   const stepCountRef = useRef(0);
@@ -79,7 +81,7 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
   const [tick, setTick] = useState(0);
 
   const me: Color = core.turn.player; // いま操作しているプレイヤー（対人では交互に変わる）
-  const isHuman = !core.result && (mode === 'local' || me === side);
+  const isHuman = !core.result && !resigned && (mode === 'local' || me === side);
   const busy = !!fx || thinking || reconnecting || peerLost;
   const moves = useMemo(() => (isHuman ? turnLegalMoves(core) : []), [core]);
   const abilities = useMemo(() => (isHuman ? listAbilities(core) : []), [core]);
@@ -118,7 +120,7 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
 
   // CPU のターン: 1回につき1ステップ（能力・移動・途中終了）を Web Worker で非同期に実行し、演出が終わるとまた呼ばれる
   useEffect(() => {
-    if (core.result || fx || core.turn.player !== cpuSide) return;
+    if (core.result || resigned || fx || core.turn.player !== cpuSide) return;
     setThinking(true);
     const ac = new AbortController();
     let cancelled = false;
@@ -156,6 +158,7 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
         else if (m.t === 'peer_lost') setPeerLost(true);
         else if (m.t === 'peer_back') setPeerLost(false);
         else if (m.t === 'error' && m.reason === 'no-room') { setReconnecting(false); setPeerLeft(true); }
+        else if (m.t === 'resign') { setResigned(opponent(side)); }
         else if (m.t === 'left') { setReconnecting(false); setPeerLost(false); setPeerLeft(true); }
       };
       conn.setHandler(handle);
@@ -207,12 +210,13 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
 
   // 対局が終わったらコインを受け取る（1回だけ）
   useEffect(() => {
-    if (!core.result || fx || earned !== null) return;
-    const r = core.result;
-    const outcome = r.type === 'draw' ? 'draw' : mode === 'local' ? 'win' : r.winner === side ? 'win' : 'lose';
+    if ((!core.result && !resigned) || fx || earned !== null) return;
+    const outcome = resigned
+      ? (mode === 'local' ? 'win' : resigned === side ? 'lose' : 'win')
+      : core.result!.type === 'draw' ? 'draw' : mode === 'local' ? 'win' : core.result!.winner === side ? 'win' : 'lose';
     playSe(outcome);
     setEarned(onFinish(outcome));
-  }, [core.result, fx]);
+  }, [core.result, resigned, fx]);
 
   const marks = useMemo(() => {
     const m: Record<string, Mark> = {};
@@ -324,7 +328,10 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
     : inCheck ? '王手されています！' : `${sideName(me)}のターン`;
 
   const r = core.result;
-  const headline = !r ? null : r.type === 'draw' ? '千日手　引き分け'
+  const winnerAfterResign = resigned ? opponent(resigned) : null;
+  const headline = resigned
+    ? (mode === 'local' ? `${sideName(winnerAfterResign!)}の勝ち！` : winnerAfterResign === side ? '相手の投了！あなたの勝ち！' : '投了しました')
+    : !r ? null : r.type === 'draw' ? '千日手　引き分け'
     : mode === 'local' ? `${sideName(r.winner)}の勝ち！` : r.winner === side ? 'あなたの勝ち！' : `${sideName(r.winner)}の勝ち`;
   const top = opponent(bottom);
 
@@ -359,6 +366,7 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
       <div className="actions">
         {canStop && <button className="stop" onClick={() => { sendStep({ kind: 'stop' }); commit(stopSequence(core), []); }}>ここで終了</button>}
         {flow && <button onClick={() => { setFlow(null); setMsg(''); }}>能力をやめる</button>}
+        {!core.result && !resigned && !fx && <button onClick={() => setAskResign(true)}>投了</button>}
       </div>
       <nav className="abilities">
         {!isHuman ? <span className="wait">{core.result ? '対局は終了しました' : mode === 'online' ? '相手のターンです' : 'CPUのターンです'}</span>
@@ -383,7 +391,15 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
           <h2>{headline}</h2>
           {r?.type === 'win' && <p>{r.reason === 'checkmate' ? '詰み' : '指せる手なし'}</p>}
           {earned !== null && earned > 0 && <p className="coin-get">コイン +{earned}</p>}
-          <button onClick={leave}>ホームへ</button>
+          {onRematch && <button onClick={() => { playSe('tap'); onRematch(); }}>もう1局</button>}
+          <button className={onRematch ? 'plain' : ''} onClick={leave}>ホームへ</button>
+        </div></div>
+      )}
+      {askResign && !core.result && !resigned && (
+        <div className="modal" onClick={() => setAskResign(false)}><div className="card" onClick={(e) => e.stopPropagation()}>
+          <p>投了しますか？</p>
+          <button onClick={() => { setAskResign(false); const loser = mode === 'local' ? me : side; if (mode === 'online') netRef.current?.send({ t: 'resign' }); setResigned(loser); }}>投了する</button>
+          <button className="plain" onClick={() => setAskResign(false)}>続ける</button>
         </div></div>
       )}
       {(peerLeft || desync) && !core.result && (

@@ -4,22 +4,31 @@ import type { Color } from '../engine/shogi/index.ts';
 import titleUrl from '../assets/title.jpg';
 import { QUALITY_ORDER, fxModeLabel, qualityLabel } from './fx/quality.ts';
 import type { FxMode, QualitySetting } from './fx/quality.ts';
-import { SOUND_ORDER, soundLabel } from './audio.ts';
-import type { SoundMode } from './audio.ts';
+import { BGM_STYLES, SOUND_ORDER, soundLabel } from './audio.ts';
+import type { BgmStyle, SoundMode } from './audio.ts';
 import { connect } from './net.ts';
 import type { Net, ServerMsg } from './net.ts';
 
-export function Home({ coins, fxMode, onCycleFx, quality = 'auto', onSetQuality, sound = 'on', onSetSound, go, badge }: {
-  coins: number; fxMode: FxMode; onCycleFx: () => void;
+export function Home({ coins, games = 0, wins = 0, ownedCount = 0, totalSkins = 100, fxMode, onCycleFx, quality = 'auto', onSetQuality, sound = 'on', onSetSound, bgmVol = 70, seVol = 80, bgmStyle = 'auto', onSetBgmVol, onSetSeVol, onSetBgmStyle, go, badge }: {
+  coins: number; games?: number; wins?: number; ownedCount?: number; totalSkins?: number;
+  fxMode: FxMode; onCycleFx: () => void;
   quality?: QualitySetting; onSetQuality?: (q: QualitySetting) => void;
   sound?: SoundMode; onSetSound?: (s: SoundMode) => void;
+  bgmVol?: number; seVol?: number; bgmStyle?: BgmStyle;
+  onSetBgmVol?: (v: number) => void; onSetSeVol?: (v: number) => void; onSetBgmStyle?: (s: BgmStyle) => void;
   go: (s: 'solo' | 'versus' | 'rules' | 'shop' | 'missions') => void; badge: number;
 }) {
+  const [soundModal, setSoundModal] = useState(false);
+  const winRate = games > 0 ? Math.round((wins / games) * 100) : 0;
   return (
     <div className="app home">
       <div className="hero">
         <img src={titleUrl} alt="クロス棋ア CROSS GEAR" />
         <div className="coinbar">◎ {coins}</div>
+      </div>
+      <div className="statsbar">
+        <span>戦績 <b>{games}</b>戦 <b>{wins}</b>勝（勝率 <b>{winRate}%</b>）</span>
+        <span>スキン <b>{ownedCount}</b>/{totalSkins}</span>
       </div>
       <div className="modes">
         <button className="mode solo" onClick={() => go('solo')}><b>個人プレー</b><small>CPUと対戦（強さ・先後を選べます）</small></button>
@@ -47,11 +56,38 @@ export function Home({ coins, fxMode, onCycleFx, quality = 'auto', onSetQuality,
               {SOUND_ORDER.map((s) => (
                 <button key={s} className={sound === s ? 'on' : ''} onClick={() => onSetSound(s)}>{soundLabel(s)}</button>
               ))}
+              <button onClick={() => setSoundModal(true)}>詳細</button>
             </div>
           )}
         </div>
       )}
       <p className="foot">将棋 × 特殊能力 ── ゲージをためて、盤をひっくり返せ。</p>
+      {soundModal && (
+        <div className="modal" onClick={() => setSoundModal(false)}><div className="card sset" onClick={(e) => e.stopPropagation()}>
+          <h2>サウンド設定</h2>
+          <div className="qbar">
+            <span>再生</span>
+            {SOUND_ORDER.map((s) => (
+              <button key={s} className={sound === s ? 'on' : ''} onClick={() => onSetSound?.(s)}>{soundLabel(s)}</button>
+            ))}
+          </div>
+          <label className="volrow"><span>BGM 音量 <b>{bgmVol}%</b></span>
+            <input type="range" min={0} max={100} value={bgmVol} onChange={(e) => onSetBgmVol?.(Number(e.target.value))} />
+          </label>
+          <label className="volrow"><span>効果音 音量 <b>{seVol}%</b></span>
+            <input type="range" min={0} max={100} value={seVol} onChange={(e) => onSetSeVol?.(Number(e.target.value))} />
+          </label>
+          <div className="sstyles">
+            <span>BGM の曲</span>
+            <div className="sstyle-grid">
+              {BGM_STYLES.map((b) => (
+                <button key={b.id} className={bgmStyle === b.id ? 'on' : ''} onClick={() => onSetBgmStyle?.(b.id)}>{b.label}</button>
+              ))}
+            </div>
+          </div>
+          <button onClick={() => setSoundModal(false)}>閉じる</button>
+        </div></div>
+      )}
     </div>
   );
 }

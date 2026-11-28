@@ -6,8 +6,8 @@ import type { Net, ServerMsg } from './net.ts';
 import Game from './Game.tsx';
 import type { GameConfig } from './Game.tsx';
 import { nextFxMode, nextQualitySetting, parseQualitySetting, resolveQuality } from './fx/quality.ts';
-import { getSoundMode, nextSoundMode, playSe, setBgmScene, setSoundMode } from './audio.ts';
-import type { SoundMode } from './audio.ts';
+import { getBgmStyle, getBgmVol, getSeVol, getSoundMode, nextSoundMode, playSe, setBgmScene, setBgmStyle, setBgmVol, setSeVol, setSoundMode } from './audio.ts';
+import type { BgmStyle, SoundMode } from './audio.ts';
 import type { FxMode, QualitySetting } from './fx/quality.ts';
 import { Home, SoloSetup, VersusSetup } from './Home.tsx';
 import type { SideChoice } from './Home.tsx';
@@ -16,7 +16,7 @@ import type { Profile } from './profile.ts';
 import { canClaimLogin, claimLogin, claimMission, claimableCount, exchangeSSR, onAbilityUsed, onGameFinished, settlePull } from './economy.ts';
 import type { Result } from './economy.ts';
 import { LoginCard } from './Missions.tsx';
-import { skinById, skinVars } from './skins.ts';
+import { SKINS, skinById, skinVars } from './skins.ts';
 
 const MissionsPage = lazy(() => import('./Missions.tsx').then((m) => ({ default: m.MissionsPage })));
 const RulesPage = lazy(() => import('./Rules.tsx').then((m) => ({ default: m.RulesPage })));
@@ -68,6 +68,12 @@ export default function App({ initialCore }: { initialCore?: GameCore }) {
   const cycleQuality = () => setQuality(nextQualitySetting(qualitySetting));
   const quality = resolveQuality(qualitySetting);
   const [soundMode, setSound] = useState<SoundMode>(getSoundMode);
+  const [bgmVol, setBgmV] = useState<number>(getBgmVol);
+  const [seVol, setSeV] = useState<number>(getSeVol);
+  const [bgmStyle, setBgmSt] = useState<BgmStyle>(getBgmStyle);
+  const updateBgmVol = (v: number) => { setBgmV(v); setBgmVol(v); };
+  const updateSeVol = (v: number) => { setSeV(v); setSeVol(v); };
+  const updateBgmStyle = (s: BgmStyle) => { setBgmSt(s); setBgmStyle(s); playSe('tap'); };
   const changeSound = (s: SoundMode) => { setSound(s); setSoundMode(s); if (s !== 'off') playSe('tap'); };
   const cycleSound = () => changeSound(nextSoundMode(soundMode));
   useEffect(() => { setBgmScene(screen === 'game' ? 'battle' : 'menu'); }, [screen]);
@@ -85,6 +91,7 @@ export default function App({ initialCore }: { initialCore?: GameCore }) {
     setScreen('game');
   };
   const startLocal = () => { setConfig({ mode: 'local', level: 'intermediate', side: 'b' }); setGameKey((k) => k + 1); setScreen('game'); };
+  const rematch = () => { if (!config || config.mode === 'online') return; setConfig({ ...config, initialCore: undefined, seed: Math.floor(Math.random() * 2 ** 31) }); setGameKey((k) => k + 1); };
 
   const onFinish = (outcome: 'win' | 'lose' | 'draw'): number =>
     apply((p) => onGameFinished(p, { mode: config?.mode ?? 'cpu', level: config?.level ?? 'beginner', outcome }, now()))?.coins ?? 0;
@@ -95,7 +102,7 @@ export default function App({ initialCore }: { initialCore?: GameCore }) {
     <div className="skin-root" data-quality={quality} style={vars}>
       <div className="screen" key={screen}>
         <Suspense fallback={<div className="app loading" />}>
-          {screen === 'home' && <Home coins={profile.coins} fxMode={fxMode} onCycleFx={cycleFx} quality={qualitySetting} onSetQuality={setQuality} sound={soundMode} onSetSound={changeSound} go={setScreen} badge={claimableCount(profile, now())} />}
+          {screen === 'home' && <Home coins={profile.coins} fxMode={fxMode} onCycleFx={cycleFx} quality={qualitySetting} onSetQuality={setQuality} games={profile.games} wins={profile.wins} ownedCount={profile.owned.length} totalSkins={SKINS.length} sound={soundMode} onSetSound={changeSound} bgmVol={bgmVol} seVol={seVol} bgmStyle={bgmStyle} onSetBgmVol={updateBgmVol} onSetSeVol={updateSeVol} onSetBgmStyle={updateBgmStyle} go={setScreen} badge={claimableCount(profile, now())} />}
           {screen === 'solo' && <SoloSetup onBack={() => setScreen('home')} onStart={startCpu} initialLevel={(store.get('cg.level') as CpuLevel) || 'intermediate'} />}
           {screen === 'versus' && <VersusSetup onBack={() => setScreen('home')} onStartLocal={startLocal} onStartOnline={startOnline} />}
           {screen === 'rules' && <RulesPage onBack={() => setScreen('home')} quality={quality} />}
@@ -106,7 +113,7 @@ export default function App({ initialCore }: { initialCore?: GameCore }) {
           )}
           {screen === 'missions' && <MissionsPage profile={profile} now={now()} onClaim={(id) => { apply((p) => claimMission(p, id, now())); }} onBack={() => setScreen('home')} />}
           {screen === 'game' && config && (
-            <Game key={gameKey} config={config} fxMode={fxMode} onCycleFx={cycleFx} quality={quality} qualitySetting={qualitySetting} onCycleQuality={cycleQuality} sound={soundMode} onCycleSound={cycleSound} onExit={() => setScreen('home')} onFinish={onFinish} onAbilityUsed={onAbilityUsedCb} />
+            <Game key={gameKey} config={config} fxMode={fxMode} onCycleFx={cycleFx} quality={quality} qualitySetting={qualitySetting} onCycleQuality={cycleQuality} sound={soundMode} onCycleSound={cycleSound} onRematch={config.mode !== 'online' ? rematch : undefined} onExit={() => setScreen('home')} onFinish={onFinish} onAbilityUsed={onAbilityUsedCb} />
           )}
         </Suspense>
       </div>

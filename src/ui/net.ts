@@ -6,6 +6,7 @@ export type ServerMsg =
   | { t: 'rejoined'; steps: unknown[] }
   | { t: 'peer_lost'; graceMs?: number }
   | { t: 'peer_back' }
+  | { t: 'resign' }
   | { t: 'error'; reason: string }
   | { t: 'left' };
 
