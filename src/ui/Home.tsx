@@ -157,8 +157,10 @@ export function VersusSetup({ onBack, onStartLocal, onStartOnline }: {
     if (action === 'join' && !/^\d{4}$/.test(code.trim())) { setStatus('4けたの部屋番号を入力してください'); return; }
     setBusy(true); setStatus('接続中…');
     try {
-      const net = await connect(server.trim());
-      netRef.current = net; serverStore.set(server.trim());
+      const rawUrl = server.trim().replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://').replace(/\/+$/, '');
+      if (rawUrl !== server) setServer(rawUrl);
+      const net = await connect(rawUrl);
+      netRef.current = net; serverStore.set(rawUrl);
       net.setOnClose(() => { if (!started.current) reset('接続が切れました'); });
       net.setHandler((m) => {
         if (m.t === 'created') { setRoom(m.code); setStatus('友だちの参加を待っています…'); }

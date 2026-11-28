@@ -1,12 +1,14 @@
 // クロス棋ア 対人戦サーバー（中継のみ）。使い方: npm i ws && node server/relay.mjs
 // 環境変数 PORT（既定 8787）。公開時は wss:// で配信できるホスティングに置いてください。
 import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 
 const PORT = Number(process.env.PORT || 8787);
 const GRACE_MS = Number(process.env.GRACE_MS || 30_000);
 const MAX_STEPS = Number(process.env.MAX_STEPS || 2000);
-const wss = new WebSocketServer({ port: PORT, maxPayload: 16 * 1024 });
+const server = createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok'); });
+const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
 /** @type {Map<string, {host: any, guest: any, hostToken?: string, guestToken?: string, started: boolean, steps: unknown[], hostGrace?: any, guestGrace?: any}>} */
 const rooms = new Map();
 const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -125,4 +127,4 @@ setInterval(() => {
   }
 }, 30000);
 
-console.log(`CROSS GEAR relay listening on :${PORT}`);
+server.listen(PORT, () => console.log(`CROSS GEAR relay listening on :${PORT}`));

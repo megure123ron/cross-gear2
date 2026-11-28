@@ -15,7 +15,7 @@ import type { FxEvent } from './Fx.tsx';
 import { fxInfo } from './fx/context.ts';
 import type { Quality } from './fx/engine.ts';
 import { fxModeLabel, qualityLabel } from './fx/quality.ts';
-import { playAbilitySe, playSe, soundLabel } from './audio.ts';
+import { playAbilitySe, playSe } from './audio.ts';
 import type { SoundMode } from './audio.ts';
 import type { FxMode, QualitySetting } from './fx/quality.ts';
 
@@ -344,7 +344,7 @@ export default function Game({ config, fxMode, onCycleFx, quality, qualitySettin
           <button onClick={() => setInfo(true)}>能力</button>
           <button onClick={onCycleFx}>演出 {fxModeLabel(fxMode)}</button>
           {onCycleQuality && <button onClick={onCycleQuality} aria-label="描画品質">画質 {qualityLabel(qualitySetting)}</button>}
-          {onCycleSound && <button onClick={onCycleSound} aria-label="サウンド">音 {soundLabel(sound)}</button>}
+          {onCycleSound && <button className="sbtn" onClick={onCycleSound} aria-label="サウンド">音 {sound === 'off' ? 'OFF' : 'ON'}</button>}
         </div>
       </header>
 

@@ -6,7 +6,7 @@ import type { Net, ServerMsg } from './net.ts';
 import Game from './Game.tsx';
 import type { GameConfig } from './Game.tsx';
 import { nextFxMode, nextQualitySetting, parseQualitySetting, resolveQuality } from './fx/quality.ts';
-import { getBgmStyle, getBgmVol, getSeVol, getSoundMode, nextSoundMode, playSe, setBgmScene, setBgmStyle, setBgmVol, setSeVol, setSoundMode } from './audio.ts';
+import { getBgmStyle, getBgmVol, getSeVol, getSoundMode, playSe, setBgmScene, setBgmStyle, setBgmVol, setSeVol, setSoundMode } from './audio.ts';
 import type { BgmStyle, SoundMode } from './audio.ts';
 import type { FxMode, QualitySetting } from './fx/quality.ts';
 import { Home, SoloSetup, VersusSetup } from './Home.tsx';
@@ -75,7 +75,7 @@ export default function App({ initialCore }: { initialCore?: GameCore }) {
   const updateSeVol = (v: number) => { setSeV(v); setSeVol(v); };
   const updateBgmStyle = (s: BgmStyle) => { setBgmSt(s); setBgmStyle(s); playSe('tap'); };
   const changeSound = (s: SoundMode) => { setSound(s); setSoundMode(s); if (s !== 'off') playSe('tap'); };
-  const cycleSound = () => changeSound(nextSoundMode(soundMode));
+  const toggleBattleSound = () => changeSound(soundMode === 'off' ? 'on' : 'off');
   useEffect(() => { setBgmScene(screen === 'game' ? 'battle' : 'menu'); }, [screen]);
 
   const startCpu = (level: CpuLevel, choice: SideChoice) => {
@@ -113,7 +113,7 @@ export default function App({ initialCore }: { initialCore?: GameCore }) {
           )}
           {screen === 'missions' && <MissionsPage profile={profile} now={now()} onClaim={(id) => { apply((p) => claimMission(p, id, now())); }} onBack={() => setScreen('home')} />}
           {screen === 'game' && config && (
-            <Game key={gameKey} config={config} fxMode={fxMode} onCycleFx={cycleFx} quality={quality} qualitySetting={qualitySetting} onCycleQuality={cycleQuality} sound={soundMode} onCycleSound={cycleSound} onRematch={config.mode !== 'online' ? rematch : undefined} onExit={() => setScreen('home')} onFinish={onFinish} onAbilityUsed={onAbilityUsedCb} />
+            <Game key={gameKey} config={config} fxMode={fxMode} onCycleFx={cycleFx} quality={quality} qualitySetting={qualitySetting} onCycleQuality={cycleQuality} sound={soundMode} onCycleSound={toggleBattleSound} onRematch={config.mode !== 'online' ? rematch : undefined} onExit={() => setScreen('home')} onFinish={onFinish} onAbilityUsed={onAbilityUsedCb} />
           )}
         </Suspense>
       </div>

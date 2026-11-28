@@ -19,6 +19,7 @@ h1 { margin: 0; font-size: 18px; letter-spacing: .18em; font-weight: 800;
   background: linear-gradient(180deg, var(--white), var(--silver) 55%, #8b94a3); -webkit-background-clip: text; background-clip: text; color: transparent; }
 h1 span { margin-left: .4em; background: linear-gradient(180deg, var(--gold2), var(--gold)); -webkit-background-clip: text; background-clip: text; }
 .hbtns { display: flex; gap: 6px; }
+.hbtns button.sbtn { min-width: 62px; text-align: center; }
 .hbtns button, .actions button { background: linear-gradient(180deg, #232935, #151922); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: var(--silver); }
 
 .side { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; }
