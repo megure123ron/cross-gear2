@@ -1,0 +1,3 @@
+{ "name": "クロス棋ア（CROSS GEAR）", "short_name": "CROSS GEAR", "start_url": ".", "display": "standalone",
+  "orientation": "portrait", "background_color": "#07080b", "theme_color": "#07080b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install
+      - name: Run unit & integration tests
+        run: npm test
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build with Vite
+        run: npm run build
+      - name: Build standalone play.html
+        run: ESBUILD=./node_modules/.bin/esbuild sh build-standalone.sh
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-gear-dist
+          path: dist/
+
+  ui-tests:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Node & Playwright dependencies
+        run: |
+          npm install
+          pip install playwright
+          python -m playwright install chromium
+      - name: Run Playwright UI regression tests
+        run: |
+          PORT=8787 node server/relay.mjs &
+          RELAY_PID=$!
+          trap "kill $RELAY_PID 2>/dev/null || true" EXIT
+          sleep 1
+          ESBUILD=./node_modules/.bin/esbuild NODE_PATH=./node_modules sh tests/ui/run-all.sh
