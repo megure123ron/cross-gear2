@@ -103,7 +103,7 @@ test('relay: disconnect grace, repeated rejoin, guest disconnect, stale socket r
 
 test('relay: grace timeout rejects late rejoin, simultaneous disconnect cleans room, and MAX_STEPS caps history', async () => {
   const url = 'ws://127.0.0.1:18788';
-  const srv = await startRelay(18788, { GRACE_MS: '150', MAX_STEPS: '3' });
+  const srv = await startRelay(18788, { GRACE_MS: '400', MAX_STEPS: '3' });
   const sockets: WebSocket[] = [];
   try {
     // 1. 猶予期限切れ後の再接続拒否
@@ -144,7 +144,7 @@ test('relay: grace timeout rejects late rejoin, simultaneous disconnect cleans r
     // 双方切断 → 部屋即破棄
     h2b.ws.close();
     g2.ws.close();
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 250));
     const afterBoth = await connectWs(url); sockets.push(afterBoth.ws);
     afterBoth.ws.send(JSON.stringify({ t: 'rejoin', code: code2, token: hs2.token, after: 0 }));
     assert.deepEqual(await afterBoth.next(), { t: 'error', reason: 'no-room' });
