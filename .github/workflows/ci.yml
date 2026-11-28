@@ -7,6 +7,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -54,3 +59,26 @@ jobs:
           trap "kill $RELAY_PID 2>/dev/null || true" EXIT
           sleep 1
           ESBUILD=./node_modules/.bin/esbuild NODE_PATH=./node_modules sh tests/ui/run-all.sh
+
+  deploy:
+    needs: [verify, ui-tests]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cross-gear-dist
+          path: dist
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
