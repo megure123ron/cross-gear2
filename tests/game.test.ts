@@ -118,3 +118,11 @@ test('repetition key differs when gauge differs', () => {
   for (let i = 0; i < 8; i++) g = playMove(g, cycle[i % 4]);
   assert.equal(g.result, null);
 });
+test('capturing the opponent king immediately ends the game as a win', () => {
+  // 相手の玉が取れる状態（直前に取られうる局面）で玉を取ると即座に勝利になる
+  const g = createGame({ shogi: parseSfen('4k4/4R4/9/9/9/9/9/9/4K4 b - 1'), gauge: { b: 5, w: 5 }, seed: 1 });
+  const cap = turnLegalMoves(g).find((m) => m.type === 'move' && m.to.r === 0 && m.to.c === 4);
+  assert.ok(cap, 'king capture move exists');
+  const after = playMove(g, cap!);
+  assert.deepEqual(after.result, { type: 'win', winner: 'b', reason: 'checkmate' });
+});

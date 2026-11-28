@@ -1,4 +1,4 @@
-import { applyMove, effectiveDef, isKingAttacked, legalMoves, promotionVariants } from '../shogi/rules.ts';
+import { applyMove, effectiveDef, findKing, isKingAttacked, legalMoves, promotionVariants } from '../shogi/rules.ts';
 import { assignPieceIds, initialState, toSfen } from '../shogi/sfen.ts';
 import { opponent } from '../shogi/pieces.ts';
 import type { Color, GameState, Move, MoveModifiers, Square } from '../shogi/types.ts';
@@ -88,6 +88,11 @@ export function beginTurn(core: GameCore, player: Color, evaluate = true): GameC
   };
   if (started >= 2) next = addGauge(next, player, 1); // 最初のターンは回復しない
   if (!evaluate) return next;
+
+  // 玉が盤面上に存在しない（取られた）場合は即座に相手の勝利
+  if (!findKing(next.shogi.board, player)) {
+    return { ...next, result: { type: 'win', winner: opponent(player), reason: 'checkmate' } };
+  }
 
   // 詰み: 回復後のゲージで使える能力も含めて、王手を合法的に回避できない
   if (!hasAnyTurnOption(next)) {
@@ -231,6 +236,7 @@ export function playMove(core: GameCore, move: Move): GameCore {
   if (!turnLegalMoves(core).some((m) => sameMove(m, move))) throw new Error('illegal move');
   const seq = core.turn.sequence;
   let next = stepCore(core, move);
+  if (!findKing(next.shogi.board, opponent(core.turn.player))) return endTurn(next);
 
   if (!seq) {
     next = setNormalMoves(next, core.turn.normalMovesLeft - 1);
