@@ -12,6 +12,7 @@ with sync_playwright() as p:
     A=b.new_context(viewport={'width':390,'height':844}).new_page(); B=b.new_context(viewport={'width':390,'height':844}).new_page()
     for pg in (A,B):
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
+        pg.add_init_script("localStorage.setItem('cg.server', 'ws://localhost:8787')")
         pg.goto(URL); pg.wait_for_timeout(300); dismiss(pg); pg.click('.mode.versus')
     A.screenshot(path='/tmp/o1_lobby.png')
     A.click('text=部屋を作る'); A.wait_for_selector('.roomcode'); code=A.inner_text('.roomcode'); print('room code', code)

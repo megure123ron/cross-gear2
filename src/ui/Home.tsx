@@ -127,13 +127,8 @@ export function SoloSetup({ onBack, onStart, initialLevel }: {
   );
 }
 
-const defaultServer = (): string => {
-  try {
-    const { protocol, host } = location;
-    if (protocol === 'http:' || protocol === 'https:') return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}`;
-  } catch { /* 無視 */ }
-  return 'ws://localhost:8787';
-};
+export const DEFAULT_SERVER = 'wss://cross-gear2.onrender.com';
+export const defaultServer = (): string => DEFAULT_SERVER;
 const serverStore = {
   get: (): string => { try { return localStorage.getItem('cg.server') || defaultServer(); } catch { return defaultServer(); } },
   set: (v: string): void => { try { localStorage.setItem('cg.server', v); } catch { /* 無視 */ } },
@@ -155,11 +150,11 @@ export function VersusSetup({ onBack, onStartLocal, onStartOnline }: {
   const reset = (text: string) => { netRef.current?.close(); netRef.current = null; setRoom(null); setBusy(false); setStatus(text); };
   const open = async (action: 'create' | 'join') => {
     if (action === 'join' && !/^\d{4}$/.test(code.trim())) { setStatus('4けたの部屋番号を入力してください'); return; }
-    setBusy(true); setStatus('接続中…');
+    setBusy(true); setStatus('接続中…（サーバー起動中は30秒ほどかかる場合があります）');
     try {
       const rawUrl = server.trim().replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://').replace(/\/+$/, '');
       if (rawUrl !== server) setServer(rawUrl);
-      const net = await connect(rawUrl);
+      const net = await connect(rawUrl, 45000);
       netRef.current = net; serverStore.set(rawUrl);
       net.setOnClose(() => { if (!started.current) reset('接続が切れました'); });
       net.setHandler((m) => {
@@ -202,7 +197,7 @@ export function VersusSetup({ onBack, onStartLocal, onStartOnline }: {
               <details>
                 <summary>サーバーの設定</summary>
                 <input className="url" value={server} onChange={(e) => setServer(e.target.value)} spellCheck={false} />
-                <small>対戦用の中継サーバー（server/relay.mjs）の wss:// アドレスを入力してください。GitHub Pages 単体では中継サーバーが動いていないため接続できません。</small>
+                <small>標準サーバー: {DEFAULT_SERVER}（別のサーバーを使う場合のみ変更してください）</small>
               </details>
             </>
           )}
